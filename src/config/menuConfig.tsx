@@ -11,6 +11,7 @@ import {
   Truck,
   BarChart3,
   Settings,
+  ShieldCheck,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -152,6 +153,16 @@ export const menuConfig: MenuItem[] = [
       { id: 'rpt-equipment', label: '설비 리포트', path: '/reports/equipment', permission: 'reports:read' },
       { id: 'rpt-inventory', label: '재고 리포트', path: '/reports/inventory', permission: 'reports:read' },
       { id: 'rpt-kpi', label: '종합 KPI', path: '/reports/kpi', permission: 'reports:read' },
+    ],
+  },
+  {
+    id: 'haccp',
+    label: '스마트HACCP',
+    icon: <ShieldCheck className="w-5 h-5" />,
+    path: '/haccp',
+    permission: 'haccp:read',
+    children: [
+      { id: 'haccp-monitoring', label: '수신 모니터링', path: '/haccp/monitoring', permission: 'haccp:read' },
     ],
   },
   {
