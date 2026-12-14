@@ -17,8 +17,10 @@ import {
   type HaccpMeasurement,
   type HaccpSensor,
 } from '@/lib/haccpApi';
+import { createRequestGate } from '@/lib/haccp/requestGate';
 
-const REFRESH_MS = 10_000;
+// 자동 갱신 주기 — 로딩 표시 없이 데이터만 바꿔 깜박이지 않음
+const REFRESH_MS = 3_000;
 
 /**
  * 스마트HACCP > 수신 모니터링 (foodly-FE#3 1차)
@@ -40,6 +42,7 @@ export default function HaccpMonitoringPage() {
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const errorShown = useRef(false);
+  const gate = useRef(createRequestGate());
 
   // 센서 ID 입력은 0.4초 멈추면 조회
   useEffect(() => {
@@ -47,8 +50,11 @@ export default function HaccpMonitoringPage() {
     return () => clearTimeout(t);
   }, [filter]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  // silent = 자동 갱신: 로딩 덮개를 띄우지 않고, 이전 요청이 진행 중이면 건너뜀
+  const load = useCallback(async (silent = false) => {
+    const id = gate.current.begin(silent);
+    if (id === null) return;
+    if (!silent) setLoading(true);
     try {
       const [a, s, m] = await Promise.all([
         listHaccpAgentsApi(),
@@ -60,6 +66,7 @@ export default function HaccpMonitoringPage() {
           send_status: query.send_status || undefined,
         }),
       ]);
+      if (!gate.current.isLatest(id)) return; // 늦게 도착한 옛 응답은 버림
       setAgents(a);
       setSensors(s.rows);
       setSensorTotal(s.total);
@@ -75,7 +82,8 @@ export default function HaccpMonitoringPage() {
         errorShown.current = true;
       }
     } finally {
-      setLoading(false);
+      gate.current.end(id);
+      if (gate.current.isLatest(id)) setLoading(false);
     }
   }, [sensorPage, measPage, query]);
 
@@ -85,7 +93,7 @@ export default function HaccpMonitoringPage() {
 
   useEffect(() => {
     if (!autoRefresh) return;
-    const id = setInterval(load, REFRESH_MS);
+    const id = setInterval(() => load(true), REFRESH_MS);
     return () => clearInterval(id);
   }, [autoRefresh, load]);
 
@@ -106,9 +114,9 @@ export default function HaccpMonitoringPage() {
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-gray-600">
             <Switch checked={autoRefresh} onChange={setAutoRefresh} />
-            10초 자동 새로고침
+            실시간 갱신 (3초)
           </label>
-          <Button icon={<RefreshCw className="w-4 h-4" />} onClick={load} loading={loading}>
+          <Button icon={<RefreshCw className="w-4 h-4" />} onClick={() => load()} loading={loading}>
             새로고침
           </Button>
         </div>
